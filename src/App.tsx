@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { GameEngine } from './engine/GameEngine';
+import { HandEvaluator } from './engine/HandEvaluator';
 import { PlayerArea } from './components/PlayerArea';
 import { Card } from './components/Card';
 
@@ -7,14 +8,48 @@ const engine = new GameEngine();
 
 function App() {
   const [, setTick] = useState(0);
+  const [raiseValue, setRaiseValue] = useState<number>(0);
+  const [gameState, setGameState] = useState<'menu' | 'playing'>('menu');
+  const [difficulty, setDifficulty] = useState<'beginner' | 'amateur' | 'pro'>('beginner');
 
   useEffect(() => {
     engine.onStateChange = () => {
       setTick(t => t + 1);
     };
     // Initialize first hand automatically, unless game over
-    engine.startHand();
-  }, []);
+    if (gameState === 'playing' && engine.phase === 'idle') {
+      engine.startHand();
+    }
+  }, [gameState]);
+
+  const startGame = (diff: 'beginner' | 'amateur' | 'pro') => {
+    setDifficulty(diff);
+    engine.setDifficulty(diff);
+    engine.initPlayers();
+    engine.roundsPlayed = 0;
+    setGameState('playing');
+  };
+
+  if (gameState === 'menu') {
+    return (
+      <div className="app-container" style={{ textAlign: 'center' }}>
+        <h1 className="text-gold" style={{ fontSize: '48px', marginBottom: '10px' }}>Texas Hold'em</h1>
+        <p className="text-muted" style={{ marginBottom: '40px', fontSize: '18px' }}>Selecciona la dificultad de la IA</p>
+        
+        <div style={{ display: 'flex', gap: '20px', justifyContent: 'center' }}>
+          <button style={{ padding: '20px 40px', fontSize: '20px', background: '#3b82f6' }} onClick={() => startGame('beginner')}>
+            Principiante 🐣
+          </button>
+          <button style={{ padding: '20px 40px', fontSize: '20px', background: '#f59e0b' }} onClick={() => startGame('amateur')}>
+            Amateur 🤠
+          </button>
+          <button style={{ padding: '20px 40px', fontSize: '20px', background: '#ef4444' }} onClick={() => startGame('pro')}>
+            Profesional 🕶️
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const me = engine.players[0];
   const b1 = engine.players[1];
@@ -30,6 +65,16 @@ function App() {
 
   const toCall = engine.currentBet - me.currentBet;
   const canCheck = toCall === 0;
+
+  const minRaiseCost = Math.min(toCall + engine.bigBlind, me.chips);
+  const actualRaiseValue = Math.max(minRaiseCost, Math.min(raiseValue || minRaiseCost, me.chips));
+
+  const handleRaise = () => {
+    if (!isMyTurn) return;
+    const amount = actualRaiseValue - toCall;
+    engine.playerAction(me.id, 'raise', Math.max(0, amount));
+    setRaiseValue(0); // Reset for next turn
+  };
 
   return (
     <div className="app-container">
@@ -86,15 +131,61 @@ function App() {
           <button className="call" onClick={() => handleAction('call')}>
             {canCheck ? 'Pasar (Check)' : `Igualar (Call) $${toCall}`}
           </button>
-          <button className="raise" onClick={() => handleAction('raise')} disabled={me.chips <= toCall}>
-            Subir (Raise)
-          </button>
+          
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'center', background: 'rgba(0,0,0,0.4)', padding: '10px 15px', borderRadius: '12px' }}>
+            <input 
+              type="range" 
+              min={minRaiseCost} 
+              max={me.chips} 
+              step={engine.bigBlind}
+              value={actualRaiseValue} 
+              onChange={e => setRaiseValue(Number(e.target.value))} 
+              disabled={me.chips <= toCall}
+              style={{ width: '150px', accentColor: 'var(--accent)' }}
+            />
+            <button className="raise" onClick={handleRaise} disabled={me.chips <= toCall}>
+              Subir a ${me.currentBet + actualRaiseValue}
+            </button>
+          </div>
         </div>
       )}
 
       {engine.phase === 'showdown' && engine.showdownResults && (
         <div className="overlay" style={{ background: 'rgba(0,0,0,0.6)' }}>
           <div className="message-box" style={{ animation: 'cardDeal 0.5s ease-out' }}>
+            
+            <div style={{ display: 'flex', gap: '30px', justifyContent: 'center', marginBottom: '20px' }}>
+              <div>
+                <div className="text-muted" style={{ marginBottom: '8px', fontSize: '14px', textTransform: 'uppercase', letterSpacing: '1px' }}>Comunitarias</div>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  {engine.communityCards.map((c, i) => {
+                    const cardStr = HandEvaluator.getCardString(c);
+                    const isHighlight = engine.showdownResults!.winningCardStrings.includes(cardStr);
+                    return (
+                      <div key={i} style={{ opacity: isHighlight ? 1 : 0.3, transform: isHighlight ? 'translateY(-10px)' : 'none', transition: 'all 0.3s', boxShadow: isHighlight ? '0 0 15px rgba(16, 185, 129, 0.6)' : 'none', borderRadius: '8px' }}>
+                        <Card card={c} />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+              
+              <div>
+                <div className="text-muted" style={{ marginBottom: '8px', fontSize: '14px', textTransform: 'uppercase', letterSpacing: '1px' }}>Mano de {engine.showdownResults.winners.map(id => engine.players.find(p => p.id === id)?.name).join(', ')}</div>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  {engine.showdownResults.winningCards.map((c, i) => {
+                    const cardStr = HandEvaluator.getCardString(c);
+                    const isHighlight = engine.showdownResults!.winningCardStrings.includes(cardStr) || engine.showdownResults!.winningCardStrings.length === 0;
+                    return (
+                      <div key={i} style={{ opacity: isHighlight ? 1 : 0.3, transform: isHighlight ? 'translateY(-10px)' : 'none', transition: 'all 0.3s', boxShadow: isHighlight ? '0 0 15px rgba(16, 185, 129, 0.6)' : 'none', borderRadius: '8px' }}>
+                        <Card card={c} />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
             <h2 className="text-gold" style={{ marginBottom: 10 }}>Resultado de la Mano</h2>
             {engine.showdownResults.winners.includes(me.id) ? (
               <h1 className="text-accent">¡Ganaste ${engine.showdownResults.amount}!</h1>

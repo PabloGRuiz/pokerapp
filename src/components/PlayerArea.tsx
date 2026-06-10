@@ -27,7 +27,7 @@ export const PlayerArea: React.FC<PlayerProps> = ({ player, position, isDealer, 
       </div>
       <div className="player-info">
         {isDealer && <div className="dealer-button">D</div>}
-        <div className="player-name">{player.name}</div>
+        <div className="player-name">{player.name} {player.mood}</div>
         <div className="player-chips">${player.chips}</div>
         <div className="player-action">{player.status}</div>
       </div>

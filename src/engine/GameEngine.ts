@@ -3,6 +3,8 @@ import { Deck } from './Deck';
 import { HandEvaluator } from './HandEvaluator';
 import { BotAI } from './BotAI';
 
+export type Difficulty = 'beginner' | 'amateur' | 'pro';
+
 export interface Player {
   id: string;
   name: string;
@@ -11,6 +13,7 @@ export interface Player {
   cards: Card[];
   currentBet: number;
   status: 'active' | 'folded' | 'all-in' | 'out';
+  mood?: string;
 }
 
 export type GamePhase = 'idle' | 'pre-flop' | 'flop' | 'turn' | 'river' | 'showdown' | 'game-over';
@@ -32,7 +35,8 @@ export class GameEngine {
   roundsPlayed: number = 0;
   turnHasActed: boolean[] = [];
 
-  showdownResults: { winners: string[], description: string, amount: number } | null = null;
+  showdownResults: { winners: string[], description: string, amount: number, winningCards: Card[], winningCardStrings: string[] } | null = null;
+  difficulty: Difficulty = 'beginner';
 
   onStateChange: (engine: GameEngine) => void = () => {};
 
@@ -43,12 +47,21 @@ export class GameEngine {
 
   initPlayers() {
     this.players = [
-      { id: 'p1', name: 'You', isBot: false, chips: 500, cards: [], currentBet: 0, status: 'active' },
-      { id: 'b1', name: 'Bot 1', isBot: true, chips: 500, cards: [], currentBet: 0, status: 'active' },
-      { id: 'b2', name: 'Bot 2', isBot: true, chips: 500, cards: [], currentBet: 0, status: 'active' },
-      { id: 'b3', name: 'Bot 3', isBot: true, chips: 500, cards: [], currentBet: 0, status: 'active' }
+      { id: 'p1', name: 'You', isBot: false, chips: 500, cards: [], currentBet: 0, status: 'active', mood: '😎' },
+      { id: 'b1', name: 'Bot 1', isBot: true, chips: 500, cards: [], currentBet: 0, status: 'active', mood: '😐' },
+      { id: 'b2', name: 'Bot 2', isBot: true, chips: 500, cards: [], currentBet: 0, status: 'active', mood: '😐' },
+      { id: 'b3', name: 'Bot 3', isBot: true, chips: 500, cards: [], currentBet: 0, status: 'active', mood: '😐' }
     ];
     this.dealerIndex = Math.floor(Math.random() * 4);
+    this.setDifficulty(this.difficulty);
+  }
+
+  setDifficulty(diff: Difficulty) {
+    this.difficulty = diff;
+    const botPrefix = diff === 'beginner' ? 'Novato' : (diff === 'amateur' ? 'Amateur' : 'Pro');
+    if (this.players[1]) this.players[1].name = `${botPrefix} 1`;
+    if (this.players[2]) this.players[2].name = `${botPrefix} 2`;
+    if (this.players[3]) this.players[3].name = `${botPrefix} 3`;
   }
 
   notify() {
@@ -98,8 +111,19 @@ export class GameEngine {
     this.turnHasActed = [false, false, false, false];
     this.currentPlayerIndex = this.getNextActivePlayerIndex(bbIndex);
     
+    this.updateAllBotsMoods();
     this.notify();
     this.processBotTurn();
+  }
+
+  updateAllBotsMoods() {
+    for (const p of this.players) {
+      if (p.isBot && p.status === 'active') {
+        BotAI.updateMood(this, p);
+      } else if (!p.isBot) {
+        p.mood = '😎';
+      }
+    }
   }
 
   placeBet(playerIndex: number, amount: number) {
@@ -222,6 +246,7 @@ export class GameEngine {
        return;
     }
 
+    this.updateAllBotsMoods();
     this.notify();
     this.processBotTurn();
   }
@@ -233,7 +258,9 @@ export class GameEngine {
       this.showdownResults = {
         winners: [winner.id],
         description: 'Todos los demás se retiraron',
-        amount: this.pot
+        amount: this.pot,
+        winningCards: winner.cards,
+        winningCardStrings: winner.cards.map(c => HandEvaluator.getCardString(c))
       };
     }
     this.pot = 0;
@@ -260,15 +287,29 @@ export class GameEngine {
     const description = winningHandObj ? winningHandObj.name : 'Mano';
 
     const splitAmount = Math.floor(this.pot / winnersIds.length);
+    const winningCards: Card[] = [];
     for (const id of winnersIds) {
       const p = this.players.find(pl => pl.id === id);
-      if (p) p.chips += splitAmount;
+      if (p) {
+        p.chips += splitAmount;
+        winningCards.push(...p.cards);
+      }
     }
     
+    const winningCardStrings: string[] = [];
+    const winningHands = playerHands.filter(ph => winnersIds.includes(ph.playerId));
+    winningHands.forEach(wh => {
+      if (wh.handObj && wh.handObj.cards) {
+        wh.handObj.cards.forEach((c: any) => winningCardStrings.push(c.toString()));
+      }
+    });
+
     this.showdownResults = {
       winners: winnersIds,
       description: description,
-      amount: this.pot
+      amount: this.pot,
+      winningCards: winningCards,
+      winningCardStrings: winningCardStrings
     };
 
     this.pot = 0;

@@ -3,18 +3,56 @@ import { GameEngine } from './GameEngine';
 import { HandEvaluator } from './HandEvaluator';
 
 export class BotAI {
+  static updateMood(engine: GameEngine, bot: Player) {
+    const handStr = HandEvaluator.evaluate(bot.cards, engine.communityCards);
+    const rank = handStr.rank; // 1 to 9
+    
+    let strength = 'weak';
+    if (engine.phase === 'pre-flop') {
+      const r1 = bot.cards[0].rank;
+      const r2 = bot.cards[1].rank;
+      if (r1 === r2 || r1 > 10 || r2 > 10) strength = 'strong';
+      else if (r1 > 8 && r2 > 8) strength = 'medium';
+    } else {
+      if (rank > 2) strength = 'strong';
+      else if (rank === 2) strength = 'medium';
+    }
+
+    const rand = Math.random();
+    
+    if (engine.difficulty === 'beginner') {
+       if (strength === 'strong') bot.mood = rand > 0.5 ? '😁' : '🤑';
+       else if (strength === 'medium') bot.mood = '🙂';
+       else bot.mood = rand > 0.5 ? '😰' : '😢';
+    } else if (engine.difficulty === 'amateur') {
+       if (rand < 0.3) {
+         bot.mood = strength === 'strong' ? '😰' : '🤑'; // Bluff
+       } else {
+         if (strength === 'strong') bot.mood = '😁';
+         else if (strength === 'medium') bot.mood = '😐';
+         else bot.mood = '😓';
+       }
+    } else {
+       if (rand < 0.8) {
+         bot.mood = rand > 0.5 ? '😐' : '🕶️'; // Poker face
+       } else {
+         bot.mood = strength === 'strong' ? '🤔' : '😎'; // Fake tells
+       }
+    }
+  }
+
   static makeDecision(engine: GameEngine, bot: Player) {
     const toCall = engine.currentBet - bot.currentBet;
     const canCheck = toCall === 0;
+    
+    let aggroModifier = 0;
+    if (engine.difficulty === 'beginner') aggroModifier = -0.2;
+    if (engine.difficulty === 'pro') aggroModifier = 0.3;
 
-    // Lógica muy básica de IA, solo para que no haga fold siempre.
-    // En una app real, aquí se evaluarían probabilidades (pot odds) y fuerza de la mano.
-    
-    // Evaluar la fuerza de la mano
     const handStr = HandEvaluator.evaluate(bot.cards, engine.communityCards);
-    const handRankIndex = handStr.rank; // pokersolver rank from 1 to 9
+    const handRankIndex = handStr.rank; 
     
-    let aggression = Math.random(); 
+    let aggression = Math.random() + aggroModifier; 
 
     if (engine.phase === 'pre-flop') {
       // Basic preflop
