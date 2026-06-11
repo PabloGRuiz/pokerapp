@@ -15,6 +15,13 @@ export const PlayerArea: React.FC<PlayerProps> = ({ player, position, isDealer, 
 
   return (
     <div className={`player-container player-${position} ${isActiveTurn ? 'active-turn' : ''} ${player.status === 'folded' ? 'folded' : ''}`}>
+      <div className="player-avatar-container">
+        <div className="player-avatar">
+          {player.mood || '👤'}
+        </div>
+        {isDealer && <div className="dealer-button">D</div>}
+      </div>
+
       <div className="player-cards">
         {player.cards.length > 0 ? (
           <>
@@ -25,9 +32,9 @@ export const PlayerArea: React.FC<PlayerProps> = ({ player, position, isDealer, 
           <div style={{width: 70, height: 100}} />
         )}
       </div>
+
       <div className="player-info">
-        {isDealer && <div className="dealer-button">D</div>}
-        <div className="player-name">{player.name} {player.mood}</div>
+        <div className="player-name">{player.name}</div>
         <div className="player-chips">${player.chips}</div>
         <div className="player-action">{player.status}</div>
       </div>

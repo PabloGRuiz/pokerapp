@@ -83,7 +83,7 @@ function App() {
           <div className="text-muted">POT</div>
           <div className="pot-amount">${engine.pot}</div>
           <div className="text-muted" style={{fontSize: 12, marginTop: 4}}>
-            Blinds: {engine.smallBlind}/{engine.bigBlind}
+            Blinds: {engine.smallBlind}/{engine.bigBlind} | Dificultad: {difficulty === 'beginner' ? 'Novato' : difficulty === 'amateur' ? 'Amateur' : 'Pro'}
           </div>
         </div>
         
@@ -125,30 +125,49 @@ function App() {
         />
       </div>
 
-      {isMyTurn && me.status === 'active' && (
-        <div className="controls">
-          <button className="fold" onClick={() => handleAction('fold')}>Retirarse (Fold)</button>
-          <button className="call" onClick={() => handleAction('call')}>
-            {canCheck ? 'Pasar (Check)' : `Igualar (Call) $${toCall}`}
-          </button>
-          
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'center', background: 'rgba(0,0,0,0.4)', padding: '10px 15px', borderRadius: '12px' }}>
-            <input 
-              type="range" 
-              min={minRaiseCost} 
-              max={me.chips} 
-              step={engine.bigBlind}
-              value={actualRaiseValue} 
-              onChange={e => setRaiseValue(Number(e.target.value))} 
-              disabled={me.chips <= toCall}
-              style={{ width: '150px', accentColor: 'var(--accent)' }}
-            />
-            <button className="raise" onClick={handleRaise} disabled={me.chips <= toCall}>
-              Subir a ${me.currentBet + actualRaiseValue}
+      <div className="controls-bar">
+        {isMyTurn && me.status === 'active' ? (
+          <div className="controls-content">
+            <button className="fold" onClick={() => handleAction('fold')}>Retirarse (Fold)</button>
+            <button className="call" onClick={() => handleAction('call')}>
+              {canCheck ? 'Pasar (Check)' : `Igualar (Call) $${toCall}`}
             </button>
+            
+            <div className="raise-container">
+              <span className="raise-label">Subir a: <strong>${me.currentBet + actualRaiseValue}</strong></span>
+              <div className="raise-slider-group">
+                <input 
+                  type="range" 
+                  min={minRaiseCost} 
+                  max={me.chips} 
+                  step={engine.bigBlind}
+                  value={actualRaiseValue} 
+                  onChange={e => setRaiseValue(Number(e.target.value))} 
+                  disabled={me.chips <= toCall}
+                  className="raise-slider"
+                />
+                <button className="raise" onClick={handleRaise} disabled={me.chips <= toCall}>
+                  Confirmar Subida
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
-      )}
+        ) : (
+          <div className="status-message">
+            {engine.phase === 'showdown' ? (
+              <span className="pulse-text">✨ Resolviendo la mano... ✨</span>
+            ) : engine.phase === 'game-over' ? (
+              <span>Partida Terminada</span>
+            ) : engine.currentPlayerIndex !== -1 && engine.players[engine.currentPlayerIndex] ? (
+              <span className="pulse-text">
+                🤖 Turno de <strong>{engine.players[engine.currentPlayerIndex].name}</strong>... {engine.players[engine.currentPlayerIndex].mood}
+              </span>
+            ) : (
+              <span>Esperando...</span>
+            )}
+          </div>
+        )}
+      </div>
 
       {engine.phase === 'showdown' && engine.showdownResults && (
         <div className="overlay" style={{ background: 'rgba(0,0,0,0.6)' }}>
