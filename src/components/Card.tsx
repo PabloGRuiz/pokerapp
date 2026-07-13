@@ -25,29 +25,40 @@ const getRankString = (rank: number) => {
   return '';
 };
 
-export const Card: React.FC<CardProps> = ({ card, hidden }) => {
-  if (hidden || !card) {
-    return <div className="playing-card hidden"></div>;
+export const Card: React.FC<CardProps> = ({ card, hidden = false }) => {
+  if (!card) {
+    return <div className="card-placeholder" />;
   }
 
   const isRed = card.suit === 'hearts' || card.suit === 'diamonds';
-  const colorClass = isRed ? 'text-red' : '';
+  const colorClass = isRed ? 'text-red' : 'text-black';
   const symbol = getSuitSymbol(card.suit);
   const rankStr = getRankString(card.rank);
 
   return (
-    <div className={`playing-card ${colorClass}`}>
-      <div className="card-top">
-        <span>{rankStr}</span>
-        <span>{symbol}</span>
-      </div>
-      <div className="card-center">
-        {symbol}
-      </div>
-      <div className="card-bottom">
-        <span>{rankStr}</span>
-        <span>{symbol}</span>
+    <div className={`card-3d-container ${hidden ? 'is-hidden' : 'is-revealed'}`}>
+      <div className="card-3d-inner">
+        {/* Card Back */}
+        <div className="card-3d-back">
+          <div className="card-back-pattern" />
+        </div>
+        
+        {/* Card Front */}
+        <div className={`card-3d-front playing-card ${colorClass}`}>
+          <div className="card-top">
+            <span>{rankStr}</span>
+            <span>{symbol}</span>
+          </div>
+          <div className="card-center">
+            {symbol}
+          </div>
+          <div className="card-bottom">
+            <span>{rankStr}</span>
+            <span>{symbol}</span>
+          </div>
+        </div>
       </div>
     </div>
   );
 };
+
